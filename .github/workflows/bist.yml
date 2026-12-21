@@ -1,0 +1,32 @@
+name: BIST Bot
+on:
+  schedule:
+    - cron: "30 15 * * 1-5"   # BIST kapanisindan sonra (18:30 TR)
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "scan veya backtest"
+        default: "backtest"
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Calistir
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: python bist.py ${{ github.event.inputs.mode || 'scan' }}
+      - name: Sonuclari kaydet
+        run: |
+          git config user.name "bist-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add docs
+          git diff --cached --quiet || (git commit -m "guncelle" && git pull --rebase && git push)
